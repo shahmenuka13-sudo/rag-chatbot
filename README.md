@@ -1,146 +1,190 @@
-# RAG Chatbot using LangChain, Ollama (LLM), PG Vector (vector store db) and FastAPI
+# Advanced RAG Chatbot API
 
-This FastAPI application leverages LangChain to provide chat functionalities powered by HuggingFace embeddings and Ollama language models. It supports initializing a PostgreSQL vector database with text or CSV data.
+This project provides a complete, modular, and production-ready FastAPI backend for a conversational RAG (Retrieval-Augmented Generation) system. It includes document ingestion, multi-turn chat with memory, and a booking system, all built with modern best practices.
 
 ## Features
 
-- Initialize database with text or CSV data
-- Perform chat queries using retrieval-augmented generation (RAG)
-- Conversation history management
+- **Document Ingestion API**: Upload `.pdf` or `.txt` files for processing.
+- **Selectable Chunking Strategies**: Choose between `fixed_size` or `semantic` chunking during ingestion.
+- **Vector Embeddings**: Generates embeddings for text chunks using Sentence Transformers.
+- **Vector Store Integration**: Stores and retrieves embeddings from **Qdrant**.
+- **Metadata & Booking Database**: Uses a SQL database (SQLite by default) to store document metadata and booking information.
+- **Conversational RAG API**: Custom RAG logic (no LangChain chains) for answering questions based on ingested documents.
+- **Chat Memory**: Utilizes **Redis** to maintain conversation history across multiple turns.
+- **Booking API**: A simple endpoint to demonstrate saving structured data (e.g., booking an interview).
+- **Containerized**: Fully containerized with Docker and Docker Compose for easy setup and deployment.
+- **Clean Code**: Follows modern Python best practices, including strict typing, Pydantic models, and a modular structure.
 
-## Prerequisites
+## Tech Stack
 
-- Python 3.10+
-- PostgreSQL database with PGVector extention
-  ```sh
-  docker run --name pgvector-container -e POSTGRES_USER=langchain -e POSTGRES_PASSWORD=langchain -e POSTGRES_DB=langchain -p 5432:5432 -d pgvector/pgvector:pg16
-  ```
-- Ollama server for LLM
+- **Backend**: FastAPI
+- **Vector Database**: Qdrant
+- **Chat Memory**: Redis
+- **Metadata Database**: SQLAlchemy with SQLite (easily switchable to PostgreSQL)
+- **Embeddings**: Sentence Transformers (`all-MiniLM-L6-v2`)
+- **LLM**: OpenAI GPT series
+- **Data Validation**: Pydantic
+- **Containerization**: Docker & Docker Compose
 
-## Installation
+## Project Structure
 
-1. Clone the repository:
+```
+/
+|-- app/                # Main application source code
+|   |-- api/            # API endpoints and schemas
+|   |-- core/           # Configuration and core settings
+|   |-- models/         # SQLAlchemy database models
+|   |-- services/       # Business logic (chunking, embedding, db, etc.)
+|   |-- main.py         # FastAPI application entrypoint
+|-- .env.example        # Example environment variables
+|-- requirements.txt    # Python dependencies
+|-- Dockerfile          # Dockerfile for the FastAPI app
+|-- docker-compose.yml  # Docker Compose for all services
+|-- README.md           # This file
+```
 
-    ```sh
-    git clone https://github.com/mrankitvish/rag-chatbot.git
+## Getting Started
+
+### Prerequisites
+
+- [Docker](https://www.docker.com/get-started)
+- [Docker Compose](https://docs.docker.com/compose/install/)
+- An [OpenAI API Key](https://platform.openai.com/api-keys)
+
+### Installation & Setup
+
+1.  **Clone the repository:**
+    ```bash
+    git clone <repository-url>
     cd rag-chatbot
     ```
 
-2. Create a virtual environment and activate it:
+2.  **Set up environment variables:**
+    Copy the example `.env.example` file to `.env` and add your OpenAI API key.
 
-    ```sh
-    python -m venv venv
-    source venv/bin/activate  # On Windows use `venv\Scripts\activate`
+    ```bash
+    cp .env.example .env
     ```
 
-3. Install the required packages:
-
-    ```sh
-    pip install -r requirements.txt
-    ```
-
-4. Create a `.env` file or rename `.env_example` in the root directory and set the following environment variables:
-
+    Now, open the `.env` file and paste your key:
     ```env
-    EMBEDDING_MODEL=your_huggingface_embedding_model
-    COLLECTION_NAME=your_pgvector_collection_name
-    DB_NAME=your_database_name
-    DB_IPADDR=your_database_ip
-    DB_PORT=your_database_port
-    DB_USER=your_database_user
-    DB_PASSWD=your_database_password
-    DATA=path_to_your_text_data_file
-    DATA_CSV=path_to_your_csv_data_file
-    LLM_MODEL=your_Ollama_model_name
-    LLM_BASEURL=your_Ollama_server_url
-    TOP_K=5
-    ```
-    `Note` Here LLM is used via Ollama
-
-## Running the Application
-
-1. Start the FastAPI application:
-
-    ```sh
-    fastapi dev app.py --host 0.0.0.0
+    OPENAI_API_KEY="sk-..."
+    # Other variables can be left as default for local setup
     ```
 
-2. The application will be accessible at `http://0.0.0.0:8000`.
+3.  **Run the application stack:**
+    Use Docker Compose to build and run all the services (FastAPI app, Qdrant, Redis).
 
-## API Endpoints
-
-### Root Endpoint
-
-- **GET /**
-
-    Returns a greeting message.
-
-    **Response:**
-
-    ```json
-    {
-        "message": "RAG ChatBot built for you to chat with you data."
-    }
+    ```bash
+    docker-compose up --build
     ```
+    The API will be available at `http://localhost:8000`. You can access the OpenAPI documentation at `http://localhost:8000/docs`.
 
-### Database Initialization
+## API Usage
 
-- **POST /db_init/{txt_or_csv}**
+Here are some `curl` examples to interact with the API endpoints.
 
-    Initializes the database with text or CSV data.
+### 1. Ingest a Document
 
-    **Path Parameters:**
+Upload a `.txt` or `.pdf` file to be processed and stored.
 
-    - `txt_or_csv`: Specifies whether to initialize with text (`txt`) or CSV (`csv`) data.
-
-    **Responses:**
-
-    ```json
-    {
-        "message": "Database initialized successfully"
-    }
-    ```
-
-    ```json
-    {
-        "message": "Invalid input"
-    }
-    ```
-
-### Chat Endpoint
-
-- **POST /chat**
-
-    Performs a chat query using the RAG chain.
-
-    **Request Body:**
-
-    ```json
-    {
-        "question": "Your question here"
-    }
-    ```
-
-    **Response:**
-
-    ```json
-    {
-        "answer": "Generated response based on the question and context"
-    }
-    ```
-
-## Example Usage
-
-### Initializing the Database
-
-To initialize the database with text data:
-
-```sh
-curl -X POST http://127.0.0.1:8000/db_init/txt
-```
-### To access SwaggerUI 
-```sh
-http://127.0.0.1:8000/docs
+**With Fixed-Size Chunking (default):**
+```bash
+curl -X POST "http://localhost:8000/api/v1/ingest/upload" \
+-H "Content-Type: multipart/form-data" \
+-F "file=@/path/to/your/sample.txt" \
+-F "chunking_strategy=fixed_size"
 ```
 
+**With Semantic Chunking:**
+```bash
+curl -X POST "http://localhost:8000/api/v1/ingest/upload" \
+-H "Content-Type: multipart/form-data" \
+-F "file=@/path/to/your/sample.pdf" \
+-F "chunking_strategy=semantic"
+```
 
+**Successful Response:**
+```json
+{
+  "document_id": "some-uuid-string",
+  "num_chunks": 15,
+  "message": "Document ingested successfully."
+}
+```
+
+### 2. Chat with the RAG API
+
+Engage in a conversation. The `session_id` can be any unique string to identify a conversation.
+
+```bash
+curl -X POST "http://localhost:8000/api/v1/rag/chat" \
+-H "Content-Type: application/json" \
+-d '{
+  "session_id": "my-first-chat-session",
+  "message": "What is the main topic of the document?"
+}'
+```
+
+**Successful Response:**
+```json
+{
+  "answer": "The main topic of the document appears to be about the benefits of using renewable energy sources, specifically solar and wind power.",
+  "context_chunk_ids": [
+    "chunk-uuid-1",
+    "chunk-uuid-2",
+    "chunk-uuid-3"
+  ],
+  "session_id": "my-first-chat-session"
+}
+```
+
+### 3. Book an Interview
+
+Save a booking to the database.
+
+```bash
+curl -X POST "http://localhost:8000/api/v1/rag/book" \
+-H "Content-Type: application/json" \
+-d '{
+  "name": "John Doe",
+  "email": "john.doe@example.com",
+  "booking_date": "2024-09-15",
+  "booking_time": "14:30"
+}'
+```
+
+**Successful Response:**
+```json
+{
+  "booking_id": "booking-uuid-string",
+  "name": "John Doe",
+  "email": "john.doe@example.com",
+  "booking_date": "2024-09-15",
+  "booking_time": "14:30:00",
+  "confirmation_message": "Your interview has been successfully booked."
+}
+```
+
+## Database Schema
+
+The application uses a SQL database (SQLite by default) with the following tables:
+
+### `documents`
+- `id` (String, Primary Key): Unique ID for the document.
+- `filename` (String): The original name of the uploaded file.
+- `ingested_at` (DateTime): Timestamp of when the document was ingested.
+
+### `chunks`
+- `id` (String, Primary Key): Unique ID for the chunk.
+- `document_id` (String, Foreign Key): Links to the parent document.
+- `chunk_index` (Integer): The order of the chunk within the document.
+- `text` (Text): The actual text content of the chunk.
+
+### `bookings`
+- `id` (String, Primary Key): Unique ID for the booking.
+- `name` (String): Name of the person booking.
+- `email` (String): Email of the person booking.
+- `booking_date` (Date): The date of the interview.
+- `booking_time` (Time): The time of the interview.
+- `created_at` (DateTime): Timestamp of when the booking was made.
